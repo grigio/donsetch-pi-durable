@@ -8,7 +8,7 @@ A Pi Pocket drop-in that gives Pi DonSeTch's four web tools.
 |---|---|---|
 | `web_fetch` | Read a page, PDF, or feed as source markdown, with focus, section, and pagination support. | Yes. |
 | `web_search` | Search the web without API keys. | Yes. |
-| `web_crawl` | Crawl a known site into a plan and a digest, with map, diff, get, and sites modes. | Yes. |
+| `web_crawl` | Crawl a known site into a plan and a digest, with map, diff, get, and sites modes. Keeps crawl data on disk. | No. |
 | `web_screenshot` | Capture a rendered PNG. | Yes. |
 
 The addon talks to donsetch over MCP. It includes its own small MCP stdio client and imports only Pi Pocket's `@earendil-works/pi-ai` and `@earendil-works/pi-durable` packages. The four tools are defined in `donsetch.ts`. The binary handles the calls.
@@ -43,7 +43,9 @@ The addon starts one MCP session for each Pi Pocket conversation. This keeps `S1
 
 The four tools are fixed in the addon. Donsetch behavior updates when you update the binary. New tool names, descriptions, schemas, or read-only flags need an addon update.
 
-Donsetch 5 removed page actions from `web_fetch`. All four tools now only read. The generator marks a tool as not read-only when its schema accepts `actions`, so a later version that adds them back updates the flag and the warning.
+Donsetch 5 removed page actions from `web_fetch`, so no tool changes state on a remote server. The generator marks a tool as not read-only when its schema accepts `actions`, so a later version that adds them back updates the flag and the warning.
+
+`web_crawl` is not read-only. `run`, `full`, and `diff` keep crawl data under `<cache>/donsetch/crawl`, and `run` also keeps resumable jobs under `<cache>/donsetch/crawl-resumes`. `mode: "forget"` removes a dossier. Plan mode allows read-only tools only, so it does not offer `web_crawl`.
 
 - Update the binary with the Pi package, `donsetch update`, or npm.
 - On the first tool call, the addon compares the binary version with the version it was built for. If they differ, it shows a notice. No network call is made for this check.
@@ -66,11 +68,11 @@ The addon gives the child process a limited environment. It includes `PATH`, `HO
 
 - One call waits for the tool's own budget plus 20 seconds of slack, capped at 620 seconds.
 - `web_fetch` and the other tools with `deadline_ms`, and `web_crawl` with `deadline_s`, use the budget in the call.
-- All four tools are read-only. Plan mode allows them.
-- `web_crawl` with `mode: "forget"` removes a local dossier. The other modes only read.
+- `web_fetch`, `web_search`, and `web_screenshot` are read-only. Plan mode allows them.
+- `web_crawl` writes crawl data under the user's cache. Plan mode does not allow it.
 - A dropped connection is retried once for a read-only tool.
-- Pi Pocket can replay any of the four tools after a crash. A repeated read does not change remote state.
-- DonSeTch runs under `--supervised`. Its supervisor can resend an unanswered call after a crash. Every tool is read-only, so a repeat read is safe.
+- Pi Pocket can replay the three read-only tools after a crash. A repeated read does not change remote state.
+- DonSeTch runs under `--supervised`. Its supervisor can resend an unanswered call after a crash. For the three read-only tools, a repeat read is safe.
 - Cancelling the tool call sends the cancellation to the MCP server.
 
 ## Security

@@ -253,7 +253,7 @@ const TOOLS: StaticTool[] = [
     },
     {
         "name": "web_crawl",
-        "description": "Crawl a known site into a token-bounded digest. Text starts with [meta] JSON: model/plan/job/completion. full (default) returns page cards and pN handles; map/plan are network-light; diff fetches only moved pages; get reads a stored page with no network; sites/forget manage dossiers. Cite page URLs. dataset=true returns schema v3 JSONL.",
+        "description": "Crawl a known site into a token-bounded digest. Text starts with [meta] JSON: model/plan/job/completion. full (default) returns page cards and pN handles; map/plan are network-light; diff fetches only moved pages; get reads a stored page with no network; sites/forget manage dossiers. Cite page URLs. dataset=true returns schema v3 JSONL. Keeps crawl data (dossiers and resumable jobs) in the user's cache directory.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -369,7 +369,7 @@ const TOOLS: StaticTool[] = [
             "required": [],
             "additionalProperties": false
         },
-        "readOnly": true
+        "readOnly": false
     },
     {
         "name": "web_screenshot",

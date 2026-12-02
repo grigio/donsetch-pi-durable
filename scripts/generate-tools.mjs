@@ -13,7 +13,15 @@ import { McpClient, StdioTransport } from "@earendil-works/pi-mcp";
 
 const BINARY_NAMES = process.platform === "win32" ? ["donsetch.exe", "donsetch.cmd"] : ["donsetch"];
 const PACKAGE_BINARY = process.platform === "win32" ? "donsetch.exe" : "donsetch";
-const READ_ONLY = new Set(["web_fetch", "web_search", "web_crawl", "web_screenshot"]);
+// A tool is read-only only if it changes nothing. web_crawl keeps crawl data under the user's cache
+// (<cache>/donsetch/crawl and <cache>/donsetch/crawl-resumes): run persists a resumable job, full and
+// diff store a dossier, and mode "forget" removes one. Plan mode allows read-only tools, so it must not
+// offer web_crawl.
+const READ_ONLY = new Set(["web_fetch", "web_search", "web_screenshot"]);
+/** Notes that a tool's own description must carry, because the server does not say it. */
+const NOTES = {
+    web_crawl: " Keeps crawl data (dossiers and resumable jobs) in the user's cache directory.",
+};
 const SOURCE = new URL("../donsetch.ts", import.meta.url);
 const LOCK = new URL("../tools.lock.json", import.meta.url);
 const CHECK = process.argv.includes("--check");
@@ -80,11 +88,13 @@ function staticTool(tool) {
     // web_fetch; if a later version adds them back, the flag and the warning follow the schema.
     const actions = tool.inputSchema?.properties?.actions !== undefined;
 
+    const note = actions
+        ? " Page actions can click, type, or press and may change remote state."
+        : (NOTES[tool.name] ?? "");
+
     return {
         name: tool.name,
-        description: actions
-            ? `${description} Page actions can click, type, or press and may change remote state.`
-            : description,
+        description: `${description}${note}`,
         inputSchema: tool.inputSchema,
         readOnly: READ_ONLY.has(tool.name) && !actions,
     };
