@@ -1,8 +1,8 @@
 {
-    "donsetch": "5.5.13",
+    "donsetch": "5.7.7",
     "tools": {
         "web_fetch": {
-            "sha256": "3415d6db74ef9ecffa37dcc1395b15e20218e54d5bfc1f6d2a74e63af749a6a4",
+            "sha256": "8b70734ed6673a9d71fde72f696c7db1d74ef615c215f4cfebaf73287978ebee",
             "readOnly": true
         },
         "web_search": {
