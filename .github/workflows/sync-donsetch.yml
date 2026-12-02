@@ -19,7 +19,7 @@ jobs:
                   node-version: 22
 
             - name: Install donsetch and test packages
-              run: npm install --no-save @earendil-works/pi-mcp@1.1.0 @earendil-works/pi-ai@1.1.0 @earendil-works/pi-durable@1.1.0 donsetch@latest
+              run: npm install --no-save @earendil-works/pi-mcp@1.7.0 @earendil-works/pi-ai@1.7.0 @earendil-works/pi-durable@1.7.0 donsetch@latest
 
             # donsetch 5.5.3 removed the postinstall script: the wrapper fetches the binary on first use.
             - name: Install the donsetch binary
