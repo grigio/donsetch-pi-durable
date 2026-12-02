@@ -41,21 +41,40 @@ try {
     }
 
     const readOnly = Object.fromEntries(extension.tools.map((tool) => [tool.name, tool.annotations?.readOnlyHint]));
+    // web_crawl writes crawl data under the user's cache, so it is not read-only. The other three only read:
+    // donsetch 5 removed page actions from web_fetch.
+    const MUST_READ_ONLY = ["web_fetch", "web_search", "web_screenshot"];
+    const MUST_WRITE = ["web_crawl"];
 
-    // Donsetch 5 removed page actions from web_fetch, so every tool only reads now.
     for (const name of expected) {
-        if (readOnly[name] !== true) {
+        if (MUST_READ_ONLY.includes(name) && readOnly[name] !== true) {
             throw new Error(`${name} must be read-only`);
+        }
+
+        if (MUST_WRITE.includes(name) && readOnly[name] !== false) {
+            throw new Error(`${name} must not be read-only, because it keeps data on disk`);
         }
 
         const tool = extension.tools.find((candidate) => candidate.name === name);
 
-        if (tool?.replay !== "safe") {
+        if (MUST_READ_ONLY.includes(name) && tool?.replay !== "safe") {
             throw new Error(`${name} must be safe to replay`);
+        }
+
+        if (MUST_WRITE.includes(name) && tool?.replay !== "unsafe") {
+            throw new Error(`${name} must not be replayed, because it keeps data on disk`);
         }
 
         if (/Page actions/.test(tool.description)) {
             throw new Error(`${name} must not warn about page actions`);
+        }
+    }
+
+    for (const name of MUST_WRITE) {
+        const tool = extension.tools.find((candidate) => candidate.name === name);
+
+        if (!/keeps crawl data/i.test(tool.description)) {
+            throw new Error(`${name} must say that it keeps crawl data on disk`);
         }
     }
 

@@ -10,8 +10,8 @@
             "readOnly": true
         },
         "web_crawl": {
-            "sha256": "23188c1debe2d1773015f5803aee765eb3c0a3f110721c004cab2cfbcf3175de",
-            "readOnly": true
+            "sha256": "c2bd74c20b2db13485bb5edb037df8bdf35a563c25c56a2bf72202f5eab09845",
+            "readOnly": false
         },
         "web_screenshot": {
             "sha256": "b50fce93a519719eca06eec2b9c5674222ed8368ff32e6fd534738d8b472ca07",
