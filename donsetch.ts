@@ -75,7 +75,7 @@ interface StaticTool {
 }
 
 // BEGIN GENERATED TOOLS
-const TOOLS_VERSION = "5.7.7";
+const TOOLS_VERSION = "5.7.10";
 const TOOLS: StaticTool[] = [
     {
         "name": "web_fetch",
