@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -20,6 +20,8 @@ chmodSync(fakeBinary, 0o755);
 
 after(() => {
     delete process.env.DONSETCH_BINARY;
+    delete process.env.DONSETCH_FAKE_BINARY;
+    delete process.env.DONSETCH_WRAPPER_MARKER;
     rmSync(fakeDir, { recursive: true, force: true });
 });
 after(cleanUp);
@@ -84,6 +86,45 @@ test("loads the standard tools when the binary is missing", async () => {
 
         assert.match(answer, /DONSETCH_BINARY|not found|not an executable/);
     } finally {
+        await app.close();
+    }
+});
+
+test("starts the npm wrapper when the native binary has not been downloaded", async () => {
+    delete process.env.DONSETCH_BINARY;
+
+    const marker = join(fakeDir, "wrapper-used");
+    process.env.DONSETCH_FAKE_BINARY = fakeBinary;
+    process.env.DONSETCH_WRAPPER_MARKER = marker;
+
+    // Pi's npm install has the package's wrapper but no binaries/ folder yet, as in a fresh container.
+    const bin = join(root, "agent", "npm", "node_modules", "donsetch", "bin");
+    mkdirSync(bin, { recursive: true });
+    copyFileSync(join(import.meta.dirname, "scripts", "fake-donsetch-wrapper.mjs"), join(bin, "donsetch.js"));
+    chmodSync(join(bin, "donsetch.js"), 0o755);
+
+    const dataDir = join(root, "wrapper-data");
+    const dropIns = join(dataDir, "extensions");
+
+    mkdirSync(dropIns, { recursive: true });
+    copyFileSync(join(import.meta.dirname, "donsetch.ts"), join(dropIns, "donsetch.ts"));
+
+    const app = await openApp(fetchModel(), dataDir);
+
+    try {
+        await app.setExtensionEnabled(owner(app), "donsetch.ts", true);
+        const id = await newSession(app);
+
+        await say(app, id, "Fetch https://example.com");
+
+        const answer = (await modelTexts(app, id)).at(-1) ?? "";
+
+        assert.match(answer, /URL: https:\/\/example\.com/);
+        assert.match(answer, /This is test content\./);
+        assert.match(readFileSync(marker, "utf8"), /used/);
+    } finally {
+        delete process.env.DONSETCH_FAKE_BINARY;
+        delete process.env.DONSETCH_WRAPPER_MARKER;
         await app.close();
     }
 });

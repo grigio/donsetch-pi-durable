@@ -19,8 +19,9 @@ The addon talks to donsetch over MCP. It includes its own small MCP stdio client
 - A `donsetch` binary. The addon finds it in this order:
   1. `DONSETCH_BINARY`
   2. `PATH`
-  3. the Pi agent npm package (`<agentDir>/npm/node_modules/donsetch/binaries/donsetch`)
-  4. `~/.cargo/bin/donsetch`
+  3. the Pi agent npm package's wrapper (`<agentDir>/npm/node_modules/donsetch/bin/donsetch.js`), which resolves and
+     downloads the native binary on first use
+  4. a native binary left at `<agentDir>/npm/node_modules/donsetch/binaries/donsetch`, or `~/.cargo/bin/donsetch`
 
 Install the binary with one of these:
 

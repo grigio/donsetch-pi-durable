@@ -30,6 +30,8 @@ const IDLE_MS = 30 * 60_000;
 const SWEEP_MS = 60_000;
 const BINARY_NAMES = process.platform === "win32" ? ["donsetch.exe", "donsetch.cmd"] : ["donsetch"];
 const PACKAGE_BINARY = process.platform === "win32" ? "donsetch.exe" : "donsetch";
+const PACKAGE_SCRIPT = "donsetch.js";
+const FIRST_RUN_TIMEOUT_MS = 300_000;
 const TOOL_NAME = /^[A-Za-z0-9_-]{1,64}$/;
 const STDERR_LIMIT = 4_096;
 const DATA_OPEN = "<donsetch-data>";
@@ -503,6 +505,7 @@ class McpSession {
     serverVersion = "unknown";
     protocolVersion = "";
     private readonly command: string;
+    private readonly prefixArgs: readonly string[];
     private readonly onStderr: (chunk: string) => void;
     private readonly initTimeoutMs: number;
     private proc: ChildProcess | undefined;
@@ -514,8 +517,14 @@ class McpSession {
     private closePromise: Promise<void> | undefined;
     private closeNotified = false;
 
-    constructor(command: string, onStderr: (chunk: string) => void, initTimeoutMs = INIT_TIMEOUT_MS) {
+    constructor(
+        command: string,
+        onStderr: (chunk: string) => void,
+        initTimeoutMs = INIT_TIMEOUT_MS,
+        prefixArgs: readonly string[] = [],
+    ) {
         this.command = command;
+        this.prefixArgs = prefixArgs;
         this.onStderr = onStderr;
         this.initTimeoutMs = initTimeoutMs;
     }
@@ -529,7 +538,7 @@ class McpSession {
             throw new Error("donsetch MCP session already started");
         }
 
-        const child = spawn(this.command, ["mcp", "--supervised"], {
+        const child = spawn(this.command, [...this.prefixArgs, "mcp", "--supervised"], {
             stdio: ["pipe", "pipe", "pipe"],
             env: childEnvironment(),
             detached: process.platform !== "win32",
@@ -919,8 +928,23 @@ async function executable(path: string): Promise<boolean> {
     }
 }
 
+async function isFile(path: string): Promise<boolean> {
+    try {
+        return (await stat(path)).isFile();
+    } catch {
+        return false;
+    }
+}
+
+/** A command to start donsetch: a native binary, or the npm wrapper that resolves it on first use. */
+interface BinaryCommand {
+    readonly command: string;
+    readonly args: readonly string[];
+    readonly initTimeoutMs?: number;
+}
+
 /** The local donsetch binary, in the order that keeps an explicit choice first. */
-async function resolveBinary(host: Host): Promise<string> {
+async function resolveBinary(host: Host): Promise<BinaryCommand> {
     const override = process.env.DONSETCH_BINARY;
 
     if (override !== undefined && override !== "") {
@@ -932,7 +956,7 @@ async function resolveBinary(host: Host): Promise<string> {
             );
         }
 
-        return path;
+        return { command: path, args: [] };
     }
 
     const candidates = new Set<string>();
@@ -945,13 +969,32 @@ async function resolveBinary(host: Host): Promise<string> {
         }
     }
 
-    // Pi installs its npm packages here. The donsetch package keeps the binary under binaries/.
-    candidates.add(join(host.agentDir, "npm", "node_modules", "donsetch", "binaries", PACKAGE_BINARY));
+    for (const candidate of candidates) {
+        if (await executable(candidate)) {
+            return { command: candidate, args: [] };
+        }
+    }
+
+    // Pi installs npm packages here. donsetch's wrapper resolves and downloads the native binary on first use, so
+    // prefer it over a bare binaries/ path: in a fresh install (a container, for instance) that path does not exist
+    // yet. Running the wrapper through node works everywhere and keeps its MCP stdio connected to the session.
+    const packageDir = join(host.agentDir, "npm", "node_modules", "donsetch");
+    const wrapper = join(packageDir, "bin", PACKAGE_SCRIPT);
+
+    if (await isFile(wrapper)) {
+        return {
+            command: process.execPath,
+            args: [wrapper],
+            initTimeoutMs: FIRST_RUN_TIMEOUT_MS,
+        };
+    }
+
+    candidates.add(join(packageDir, "binaries", PACKAGE_BINARY));
     candidates.add(join(homedir(), ".cargo", "bin", PACKAGE_BINARY));
 
     for (const candidate of candidates) {
         if (await executable(candidate)) {
-            return candidate;
+            return { command: candidate, args: [] };
         }
     }
 
@@ -1040,7 +1083,7 @@ interface Session {
 }
 
 export default async function createDonsetch(host: Host, web: Web) {
-    let binary: string | undefined;
+    let binary: BinaryCommand | undefined;
     let binaryProblem: string | undefined;
 
     try {
@@ -1062,13 +1105,19 @@ export default async function createDonsetch(host: Host, web: Web) {
     };
 
     async function openSession(conversationId?: ConversationId, timeoutMs = INIT_TIMEOUT_MS): Promise<Session> {
-        const command = binary;
+        const binaryCommand = binary;
 
-        if (command === undefined) {
+        if (binaryCommand === undefined) {
             throw new Error(binaryProblem ?? "donsetch binary not found.");
         }
 
-        const client = new McpSession(command, forwardStderr, timeoutMs);
+        const command = [binaryCommand.command, ...binaryCommand.args].join(" ");
+        const client = new McpSession(
+            binaryCommand.command,
+            forwardStderr,
+            binaryCommand.initTimeoutMs ?? timeoutMs,
+            binaryCommand.args,
+        );
         const session: Session = { client, lastUsed: Date.now(), busy: 0, closed: false };
 
         live.add(session);
