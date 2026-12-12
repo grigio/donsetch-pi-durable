@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * A stand-in for donsetch's npm package wrapper. The addon starts it through node with the MCP arguments; it marks
- * itself as used, then forwards stdio to the fake binary, exactly as the package's bin/donsetch.js does.
+ * A stand-in for donsetch's npm package wrapper. The addon must never start it: if it does, this writes a marker and
+ * forwards stdio to the fake binary, exactly as the package's bin/donsetch.js does. Tests check the marker is absent.
  */
 import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
