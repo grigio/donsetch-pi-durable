@@ -38,12 +38,14 @@ The npm package ships only its JS wrapper at first. If that is all you have, a t
 command to download the native binary:
 
 ```bash
-node <agentDir>/npm/node_modules/donsetch/bin/donsetch.js --version
+node "<agentDir>/npm/node_modules/donsetch/bin/donsetch.js" --version
 ```
 
-In a Dockerfile, add that line right after `pi install npm:donsetch`. The addon checks for the binary again for each new
-conversation, so the next call finds it without reloading the extension. The addon itself never downloads or runs the
-wrapper.
+In a Dockerfile that installs at build time, add that line right after `pi install npm:donsetch`. If `~/.pi` is a
+mounted volume — as in the pi-pocket Compose image — no Dockerfile change is needed: run the command once at runtime,
+from an entrypoint hook or a one-off `docker compose exec`, not as a `RUN` step, because the mount shadows files baked
+into the image. The addon checks for the binary again for each new conversation, so the next call finds it without
+reloading the extension. The addon itself never downloads or runs the wrapper.
 
 If the binary is missing, the addon still loads the four tools and a call explains what is missing.
 

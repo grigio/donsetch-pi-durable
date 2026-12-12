@@ -147,7 +147,10 @@ async function fetchOnce(app: Awaited<ReturnType<typeof openDonsetch>>) {
 
     await say(app, id, "Fetch https://example.com");
 
-    return (await modelTexts(app, id)).at(-1) ?? "";
+    const raw = (await modelTexts(app, id)).at(-1) ?? "";
+    const blocks = JSON.parse(raw) as { type: string; text?: string }[];
+
+    return blocks.map((block) => block.text ?? "").join("\n");
 }
 
 test("with only the npm wrapper installed, a call shows the command and never starts it", async () => {
@@ -160,7 +163,8 @@ test("with only the npm wrapper installed, a call shows the command and never st
         const answer = await fetchOnce(app);
 
         assert.match(answer, /donsetch binary not found/);
-        assert.match(answer, /node .*bin[\\/]donsetch\.js --version/);
+        assert.ok(answer.includes(`node "${wrapper}" --version`));
+        assert.doesNotMatch(answer, /Install it with/);
         assert.equal(existsSync(process.env.DONSETCH_WRAPPER_MARKER!), false);
     } finally {
         await app.close();
@@ -230,7 +234,7 @@ test("finds the binary in a later conversation without reloading the extension",
     try {
         const first = await fetchOnce(app);
 
-        assert.match(first, /node .*bin[\\/]donsetch\.js --version/);
+        assert.ok(first.includes(`node "${wrapper}" --version`));
 
         // What the one-time command in the error does: leave a current binary in the package.
         placeBinary(packageBinary, packageVersion);

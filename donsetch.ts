@@ -974,10 +974,10 @@ function cachedBinary(version: string | undefined): string | undefined {
         const home = homedir();
         const base =
             process.platform === "win32"
-                ? process.env.LOCALAPPDATA ?? join(home, "AppData", "Local")
+                ? process.env.LOCALAPPDATA || join(home, "AppData", "Local")
                 : process.platform === "darwin"
                   ? join(home, "Library", "Caches")
-                  : process.env.XDG_CACHE_HOME ?? join(home, ".cache");
+                  : process.env.XDG_CACHE_HOME || join(home, ".cache");
 
         root = join(base, "donsetch");
     }
@@ -1044,18 +1044,21 @@ async function resolveBinary(host: Host): Promise<string> {
         return cargo;
     }
 
-    // Starting the wrapper here would download and run a binary, which the gallery rules do not allow. Give the owner
-    // the exact one-time command instead; the next session finds the binary without a reload.
+    // Starting the wrapper would download and run a binary, which the gallery rules do not allow.
+    // With the package installed, give only the one-time download command. The next session finds
+    // the binary without a reload.
     const wrapper = join(packageDir, "bin", PACKAGE_SCRIPT);
-    let hint = "";
 
     if (await isFile(wrapper)) {
-        hint = ` Run \`node ${wrapper} --version\` once to install the native binary, then retry.`;
+        throw new Error(
+            `donsetch binary not found (only the npm wrapper is installed). Run ` +
+                `\`node "${wrapper}" --version\` once, then retry; no extension reload is needed.`,
+        );
     }
 
     throw new Error(
         "donsetch binary not found. Install it with `npm install -g donsetch` or `pi install npm:donsetch`, " +
-            `or set DONSETCH_BINARY to its path.${hint}`,
+            "or set DONSETCH_BINARY to its path.",
     );
 }
 
